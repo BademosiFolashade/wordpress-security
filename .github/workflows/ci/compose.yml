@@ -1,0 +1,56 @@
+services:
+  db:
+    image: mariadb:11.4
+    environment:
+      MARIADB_DATABASE: wordpress
+      MARIADB_USER: wordpress
+      MARIADB_PASSWORD: ${CI_DB_PASSWORD:?Disposable database password is required}
+      MARIADB_ROOT_PASSWORD: ${CI_DB_ROOT_PASSWORD:?Disposable root password is required}
+    healthcheck:
+      test: [CMD, healthcheck.sh, --connect, --innodb_initialized]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - database:/var/lib/mysql
+
+  wordpress:
+    image: wordpress:php8.3-apache
+    ports:
+      - '127.0.0.1:8080:80'
+    environment: &wordpress-environment
+      WORDPRESS_DB_HOST: db:3306
+      WORDPRESS_DB_NAME: wordpress
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: ${CI_DB_PASSWORD:?Disposable database password is required}
+      WORDPRESS_CONFIG_EXTRA: |
+        define('DISALLOW_FILE_EDIT', true);
+        define('WP_DEBUG_DISPLAY', false);
+        @ini_set('display_errors', '0');
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - wordpress:/var/www/html
+    healthcheck:
+      test: [CMD, php, -r, "exit(is_file('/var/www/html/wp-config.php') && is_file('/var/www/html/wp-includes/version.php') ? 0 : 1);"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  cli:
+    image: wordpress:cli-php8.3
+    user: '33:33'
+    environment:
+      <<: *wordpress-environment
+      HOME: /tmp
+    volumes:
+      - wordpress:/var/www/html
+      - ./security-checks.php:/checks/security-checks.php:ro
+    depends_on:
+      wordpress:
+        condition: service_healthy
+
+volumes:
+  wordpress:
+  database:
