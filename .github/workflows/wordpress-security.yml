@@ -15,6 +15,9 @@ concurrency:
 jobs:
   security-baseline:
     runs-on: ubuntu-latest
+      defaults:
+      run:
+        working-directory: wordpress-security
     timeout-minutes: 20
     env:
       COMPOSE_PROJECT_NAME: wordpress-security-ci
@@ -104,7 +107,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: wordpress-security-results-${{ github.run_id }}
-          path: reports/
+          path: wordpress-security/reports/
           if-no-files-found: warn
           retention-days: 14
 
