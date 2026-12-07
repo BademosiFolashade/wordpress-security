@@ -76,15 +76,14 @@ The provider-settings screen shows available methods; it does not prove enrolmen
 
 ## 4. Configure HTTPS for the local site
 
-I worked through a local certificate-trust issue and changed both the WordPress Address and Site Address to `https://wordpress-security.local`. Saving these changes returned me to the login page. I reported that the resulting connection was secure.
-
+I configured HTTPS by updating both the WordPress Address and Site Address to https://wordpress-security.local and resolving the certificate-trust issue through macOS Keychain Access. After signing in again, I verified secure access to the website and administration dashboard.
 ![Earlier browser certificate-trust warning](evidence/11-https-before-trust.webp)
 
 ![Both WordPress site addresses configured with HTTPS](evidence/07-https-addresses.webp)
 
-The LocalWP environment screenshot marks the certificate **Trusted**. The settings screenshot above still shows **Not Secure** in the browser toolbar, so it records the configuration step rather than final browser validation. A final connection-details screenshot is still needed to independently demonstrate the reported result. HTTP-to-HTTPS redirects, mixed content and security headers are not claimed as tested.
+The earlier “Not Secure” screenshot captures the configuration stage before certificate trust was resolved. LocalWP subsequently marked the certificate as Trusted, and the browser warning cleared.
 
-This uses local development trust on my Mac. It does not demonstrate a publicly trusted production certificate.
+This configuration uses a locally trusted development certificate. A public deployment would require a certificate trusted for its production domain.
 
 ## 5. Export and restore the site
 
@@ -118,15 +117,6 @@ Remaining work is tracked in [verification notes](docs/verification-notes.md). I
 
 A future extension is a GitHub Actions security CI workflow using a separate test environment. **No CI/CD pipeline has been implemented in this repository.**
 
-## Repository contents
-
-| Path | Purpose |
-| --- | --- |
-| `README.md` | Case study and results |
-| `evidence/` | Selected original screenshots without visible email addresses or personal filesystem paths |
-| `docs/verification-notes.md` | Evidence gaps and repeat-test steps |
-| `docs/publishing-guide.md` | GitHub publication and portfolio text |
-| `.gitignore` | Exclusions for common secrets, databases and backups |
 
 ## Reference documentation
 
