@@ -1,0 +1,113 @@
+name: WordPress security CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wordpress-security-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  security-baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      COMPOSE_PROJECT_NAME: wordpress-security-ci
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Generate disposable test credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p reports
+          for key in CI_DB_PASSWORD CI_DB_ROOT_PASSWORD CI_ADMIN_PASSWORD; do
+            value=$(openssl rand -hex 24)
+            echo "::add-mask::$value"
+            printf '%s=%s\n' "$key" "$value" >> "$GITHUB_ENV"
+          done
+
+      - name: Start isolated WordPress and database
+        run: docker compose -f ci/compose.yml up -d --wait --wait-timeout 180 db wordpress
+
+      - name: Install disposable site and MFA plugin
+        shell: bash
+        run: |
+          set -euo pipefail
+          wp() { docker compose -f ci/compose.yml run --rm -T cli "$@"; }
+          wp core install --url=http://localhost:8080 --title='Security CI' \
+            --admin_user=ci-admin --admin_password="$CI_ADMIN_PASSWORD" \
+            --admin_email=ci-admin@example.invalid --skip-email
+          wp user create ci-editor ci-editor@example.invalid --role=editor
+          wp plugin install two-factor --activate
+          wp option update blog_public 0
+          wp core version > reports/wordpress-version.txt
+          wp plugin list --format=json > reports/plugin-inventory.json
+          docker compose -f ci/compose.yml images > reports/container-images.txt
+
+      - name: Verify WordPress core integrity
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker compose -f ci/compose.yml run --rm -T cli core verify-checksums \
+            2>&1 | tee reports/core-integrity.txt
+
+      - name: Verify security baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker compose -f ci/compose.yml run --rm -T cli eval-file /checks/security-checks.php \
+            2>&1 | tee reports/security-baseline.txt
+
+      - name: Prove the role check detects a regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          wp() { docker compose -f ci/compose.yml run --rm -T cli "$@"; }
+          trap 'wp cap remove editor install_plugins >/dev/null' EXIT
+          wp cap add editor install_plugins
+          set +e
+          wp eval-file /checks/security-checks.php > reports/negative-control.txt 2>&1
+          result=$?
+          set -e
+          if [ "$result" -ne 1 ] || ! grep -Fq 'FAIL: Editor cannot install_plugins' reports/negative-control.txt; then
+            echo 'The expected permission regression was not detected.'
+            cat reports/negative-control.txt
+            exit 1
+          fi
+          wp cap remove editor install_plugins
+          trap - EXIT
+          wp eval-file /checks/security-checks.php > reports/baseline-after-reset.txt 2>&1
+          echo 'PASS: injected permission regression was detected and removed.' | tee reports/regression-result.txt
+
+      - name: Verify HTTP availability
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --retry 5 --retry-connrefused \
+            http://localhost:8080/wp-login.php -o reports/login-page.html
+          grep -q 'name="log"' reports/login-page.html
+          rm reports/login-page.html
+          echo 'PASS: WordPress login endpoint responds.' | tee reports/http-availability.txt
+
+      - name: Publish test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wordpress-security-results-${{ github.run_id }}
+          path: reports/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Clean up disposable environment
+        if: always()
+        run: docker compose -f ci/compose.yml down --volumes --remove-orphans
