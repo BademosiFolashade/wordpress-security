@@ -15,7 +15,7 @@ concurrency:
 jobs:
   security-baseline:
     runs-on: ubuntu-latest
-      defaults:
+    defaults:
       run:
         working-directory: wordpress-security
     timeout-minutes: 20
