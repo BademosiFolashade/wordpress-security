@@ -1,1 +1,0 @@
-Preparation validation: YAML structure, workflow and staging Bash syntax passed. Mocked integration tests passed for successful promotion, simulated failure and rollback, failed-run refusal and payload tampering rejection. Docker/PHP live execution is pending GitHub Actions and the user Mac. No successful live CD deployment is claimed.
