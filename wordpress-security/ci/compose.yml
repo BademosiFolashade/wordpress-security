@@ -40,7 +40,7 @@ services:
 
   cli:
     image: wordpress:cli-php8.3
-    entrypoint: ["wp"]
+    entrypoint: [wp]
     user: '33:33'
     environment:
       <<: *wordpress-environment

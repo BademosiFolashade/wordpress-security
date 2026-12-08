@@ -22,6 +22,11 @@ $check(defined('WP_DEBUG_DISPLAY') && WP_DEBUG_DISPLAY === false, 'Debug output 
 $check(!filter_var(ini_get('display_errors'), FILTER_VALIDATE_BOOLEAN), 'PHP error display disabled');
 $check(is_plugin_active('two-factor/two-factor.php'), 'Two Factor plugin active');
 
+$check(defined('WP_LAB_RELEASE') && preg_match('/^[0-9a-f]{40}$/', WP_LAB_RELEASE) === 1, 'Versioned hardening release loaded');
+$headers = apply_filters('wp_headers', array(), $GLOBALS['wp']);
+$check(isset($headers['X-Content-Type-Options']) && $headers['X-Content-Type-Options'] === 'nosniff', 'MIME sniffing protection configured');
+$check(isset($headers['Referrer-Policy']) && $headers['Referrer-Policy'] === 'strict-origin-when-cross-origin', 'Referrer policy configured');
+
 $editor = get_user_by('login', 'ci-editor');
 $admin = get_user_by('login', 'ci-admin');
 $check($editor !== false, 'Dedicated Editor account exists');

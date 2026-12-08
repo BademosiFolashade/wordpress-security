@@ -1,0 +1,53 @@
+name: folashade-wp-staging
+services:
+  db:
+    image: mariadb:11.4
+    environment:
+      MARIADB_DATABASE: staging
+      MARIADB_USER: staging
+      MARIADB_PASSWORD: ${STAGE_DB_PASSWORD:?Run bootstrap.sh first}
+      MARIADB_ROOT_PASSWORD: ${STAGE_DB_ROOT_PASSWORD:?Run bootstrap.sh first}
+    volumes:
+      - database:/var/lib/mysql
+    healthcheck:
+      test: [CMD, healthcheck.sh, --connect, --innodb_initialized]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  wordpress:
+    image: wordpress:php8.3-apache
+    ports:
+      - '127.0.0.1:8090:80'
+    environment: &wp-environment
+      WORDPRESS_DB_HOST: db:3306
+      WORDPRESS_DB_NAME: staging
+      WORDPRESS_DB_USER: staging
+      WORDPRESS_DB_PASSWORD: ${STAGE_DB_PASSWORD:?Run bootstrap.sh first}
+      WORDPRESS_CONFIG_EXTRA: |
+        define('WP_DEBUG_DISPLAY', false);
+        @ini_set('display_errors', '0');
+    volumes:
+      - wordpress:/var/www/html
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, php, -r, "exit(is_file('/var/www/html/wp-config.php') ? 0 : 1);"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  cli:
+    image: wordpress:cli-php8.3
+    entrypoint: [wp]
+    user: '33:33'
+    environment:
+      <<: *wp-environment
+      HOME: /tmp
+    volumes:
+      - wordpress:/var/www/html
+    depends_on:
+      wordpress:
+        condition: service_healthy
+volumes:
+  wordpress:
+  database:
